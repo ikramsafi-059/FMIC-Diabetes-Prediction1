@@ -28,7 +28,7 @@ The DNN and preprocessing object must be exported from the same training run. Do
 
 ## Export the model from your latest Colab notebook
 
-Your uploaded notebook shows completed execution of the DNN training and model-saving cells. However, the actual `.keras` and `.pkl` model files were not included with the notebook upload. You must export and download them:
+My uploaded notebook shows completed execution of the DNN training and model-saving cells. However, the actual `.keras` and `.pkl` model files were not included with the notebook upload. You must export and download them:
 
 1. Open the latest notebook in Google Colab.
 2. Make sure the dataset `diabetes_data.csv` is available and the training cells have run successfully.
