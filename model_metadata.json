@@ -1,0 +1,19 @@
+{
+  "target": "diabetes_probability",
+  "feature_columns": [
+    "age",
+    "gender",
+    "bmi",
+    "systolic",
+    "diastolic",
+    "cholesterol",
+    "glucose",
+    "physical_activity_level",
+    "family_history",
+    "smoker"
+  ],
+  "training_rows": 10000,
+  "tensorflow_version": "2.22.0",
+  "scikit_learn_version": "1.6.1",
+  "clinical_status": "Research prototype; not clinically validated."
+}

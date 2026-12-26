@@ -1,0 +1,12 @@
+[
+  "age",
+  "gender",
+  "bmi",
+  "systolic",
+  "diastolic",
+  "cholesterol",
+  "glucose",
+  "physical_activity_level",
+  "family_history",
+  "smoker"
+]
