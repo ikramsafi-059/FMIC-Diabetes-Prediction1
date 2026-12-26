@@ -70,28 +70,7 @@ The model uses the following input features:
 
 The target variable is `diabetes_probability`, which represents the dataset's existing target score. It must not be interpreted as a clinically validated probability of diabetes.
 
-## 6. Deep Learning Methodology
 
-The proposed prediction component uses a feedforward Deep Neural Network (DNN).
-
-The model architecture includes:
-
-- Input layer
-- Dense layer with 128 neurons and ReLU activation
-- Dropout layer
-- Dense layer with 64 neurons and ReLU activation
-- Dropout layer
-- Dense layer with 32 neurons and ReLU activation
-- Output layer with linear activation
-
-**Training configuration:**
-
-- Optimizer: Adam
-- Learning rate: 0.001
-- Loss function: Mean Squared Error (MSE)
-- Batch size: 32
-- Maximum epochs: 150
-- Early stopping: Applied
 
 ## 7. Agentic AI Integration
 
