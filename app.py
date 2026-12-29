@@ -202,26 +202,7 @@ class DataQualityAgent:
         return validate_measurements(patient_data)
 
 
-class DiabetesPredictionAgent:
-    def __init__(self, model, preprocessor, feature_columns):
-        self.model = model
-        self.preprocessor = preprocessor
-        self.feature_columns = feature_columns
 
-    def predict(self, patient):
-        score = predict_dnn_score(
-            patient, self.model, self.preprocessor, self.feature_columns
-        )
-        return {
-            "score": score,
-            "prediction_type": "regression_score",
-            "model": "TensorFlow DNN",
-            "interpretation": (
-                "This is an estimate of the dataset's existing "
-                "diabetes_probability score. It is not a clinically "
-                "validated probability or diagnosis."
-            ),
-        }
 
 
 class PatientExplanationAgent:
