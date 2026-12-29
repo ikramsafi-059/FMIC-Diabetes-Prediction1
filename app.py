@@ -9,7 +9,7 @@ import streamlit as st
 
 import sklearn
 
-st.write("Installed scikit-learn version:", sklearn.__version__)
+
 
 APP_DIR = Path(__file__).resolve().parent
 
@@ -21,6 +21,7 @@ st.set_page_config(
     page_icon="🩺",
     layout="wide",
 )
+st.write("Installed scikit-learn version:", sklearn.__version__)
 
 st.title("Agentic AI-Based Diabetes Risk Prediction")
 st.caption("Research prototype | Clinician-supervised review | FMIC, Afghanistan")
@@ -73,16 +74,33 @@ def convert_glucose(value, unit):
         return value * 18.0182
     raise ValueError(f"Unsupported glucose unit: {unit}")
 
+def convert_cholesterol(value, unit, cholesterol_type):
 
-def convert_cholesterol(value, unit):
     value = float(value)
-    if value <= 0:
-        raise ValueError("Cholesterol must be greater than zero.")
+
+    if not np.isfinite(value) or value <= 0:
+        raise ValueError(
+            "Cholesterol measurement must be greater than zero."
+        )
+
     if unit == "mg/dL":
         return value
+
     if unit == "mmol/L":
+
+        if cholesterol_type == "Unknown":
+            raise ValueError(
+                "Specify the lipid type before converting mmol/L."
+            )
+
+        if cholesterol_type == "Triglycerides":
+            return value * 88.57
+
         return value * 38.67
-    raise ValueError(f"Unsupported cholesterol unit: {unit}")
+
+    raise ValueError(
+        f"Unsupported cholesterol unit: {unit}"
+    )
 
 
 def validate_measurements(patient_data):
@@ -967,77 +985,69 @@ with st.form("patient_form"):
     submitted = st.form_submit_button(
         "Run prediction and agent review", type="primary", use_container_width=True
     )
-def convert_cholesterol(value, unit, cholesterol_type):
 
-    value = float(value)
 
-    if value <= 0:
-        raise ValueError(
-            "Cholesterol measurement must be greater than zero."
-        )
-
-    if unit == "mg/dL":
-        return value
-
-    if unit == "mmol/L":
-
-        if cholesterol_type == "Triglycerides":
-            return value * 88.57
-
-        return value * 38.67
-
-    raise ValueError(
-        f"Unsupported cholesterol unit: {unit}"
-    )
 
 if submitted:
 
     try:
+        # Step 1: Convert glucose to mg/dL
         glucose_mg_dl = convert_glucose(
             glucose_value,
             glucose_unit
         )
 
+        # Step 2: Convert cholesterol to mg/dL
         cholesterol_mg_dl = convert_cholesterol(
             cholesterol_value,
             cholesterol_unit,
             cholesterol_type
         )
 
-        # Keep the rest of your existing patient_data
-        # and prediction code here.
-
-    except Exception as exc:
-        st.error(f"Prediction error: {exc}")
-
-
-
+        # Step 3: Construct patient data
         patient_data = {
             "age": int(age),
             "gender": gender,
             "bmi": float(bmi),
             "systolic": float(systolic),
             "diastolic": float(diastolic),
+
             "cholesterol": float(cholesterol_mg_dl),
             "glucose": float(glucose_mg_dl),
+
             "physical_activity_level": physical_activity,
             "family_history": 1 if family_history == "Yes" else 0,
             "smoker": 1 if smoker == "Yes" else 0,
+
             "glucose_context": glucose_context,
             "glucose_unit": "mg/dL",
-            "fasting_hours": float(fasting_hours) if glucose_context == "Fasting" else None,
-            "hours_after_meal": float(hours_after_meal) if glucose_context == "Post-meal" else None,
+
+            "fasting_hours": (
+                float(fasting_hours)
+                if glucose_context == "Fasting"
+                else None
+            ),
+
+            "hours_after_meal": (
+                float(hours_after_meal)
+                if glucose_context == "Post-meal"
+                else None
+            ),
+
             "cholesterol_unit": "mg/dL",
-            "cholesterol_type": cholesterol_type,
+            "cholesterol_type": cholesterol_type
         }
 
-        # Model features are exactly those used during notebook training.
-        # Extra context fields are retained for the agents, not passed to the model.
+        # Step 4: Run all six agents
         result = orchestrator.run(patient_data)
+
+        # Step 5: Display results
         render_result(result)
 
     except Exception as exc:
+        st.error("Prediction or agent execution failed.")
         st.exception(exc)
+
 
 st.divider()
 st.caption(
