@@ -953,7 +953,10 @@ st.write(
     "Enter demonstration or appropriately de-identified data. "
     "All fields are processed as model inputs only; clinician review remains mandatory."
 )
-
+glucose_context = st.selectbox(
+    "Glucose context",
+    ["Fasting", "Random", "Post-meal", "Unknown"]
+)
 with st.form("patient_form"):
     left, right = st.columns(2)
 
@@ -972,18 +975,27 @@ with st.form("patient_form"):
         glucose_value = st.number_input(
             "Glucose measurement", min_value=0.1, max_value=2000.0, value=100.0, step=0.1
         )
-        glucose_unit = st.selectbox("Glucose unit", ["mg/dL", "mmol/L"])
-        glucose_context = st.selectbox(
-            "Glucose context", ["Fasting", "Random", "Post-meal", "Unknown"]
-        )
-        fasting_hours = st.number_input(
-            "Fasting duration (hours, if fasting)", min_value=0.0, max_value=48.0,
-            value=8.0, step=0.5
-        )
-        hours_after_meal = st.number_input(
-            "Hours after meal (if post-meal)", min_value=0.0, max_value=24.0,
-            value=2.0, step=0.5
-        )
+        
+       fasting_hours = None
+hours_after_meal = None
+
+if glucose_context == "Fasting":
+    fasting_hours = st.number_input(
+        "Fasting Duration (hours)",
+        min_value=0.0,
+        max_value=24.0,
+        value=8.0,
+        step=1.0
+    )
+
+elif glucose_context == "Post-meal":
+    hours_after_meal = st.number_input(
+        "Hours After Meal",
+        min_value=0.0,
+        max_value=24.0,
+        value=2.0,
+        step=0.5
+    )
         cholesterol_value = st.number_input(
             "Cholesterol / lipid measurement", min_value=0.1, max_value=3000.0,
             value=180.0, step=0.1
