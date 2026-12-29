@@ -146,7 +146,30 @@ def validate_measurements(patient_data):
         "requires_clinician_review": True,
     }
 
+    # Validate blood pressure values
+    for field in ("systolic", "diastolic"):
+        try:
+            value = float(patient_data[field])
 
+            if not np.isfinite(value) or value <= 0:
+                errors.append(
+                    f"{field.capitalize()} must be a positive finite value."
+                )
+
+        except (KeyError, TypeError, ValueError):
+            errors.append(
+                f"{field.capitalize()} must be numeric."
+            )
+
+    # Validate fasting duration
+    if patient_data.get("glucose_context") == "Fasting":
+        fasting_hours = patient_data.get("fasting_hours")
+
+        if fasting_hours is None or fasting_hours < 8:
+            warnings.append(
+                "Verify whether the fasting duration meets the "
+                "required clinical testing protocol."
+            )
 
 def predict_gradient_boosting_score(
     patient_data,
@@ -552,6 +575,19 @@ class PatientSpecificRecommendationAgent:
                         "urination, or unexplained weight loss are present.",
                         f"Recorded random glucose is {glucose:.1f} mg/dL."
                     )
+            elif glucose_context == "post-meal":
+
+                   add(
+                    "MODERATE",
+                    "Post-meal glucose assessment",
+                    "Review the timing of the glucose measurement "
+                    "and consider appropriate HbA1c or other "
+                    "validated clinical testing.",
+                    f"Recorded post-meal glucose is "
+                    f"{glucose:.1f} mg/dL. "
+                    "Interpretation depends on the timing and "
+                    "clinical testing protocol."
+                   )       
 
                 else:
 
