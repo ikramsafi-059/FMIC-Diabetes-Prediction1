@@ -530,8 +530,8 @@ class PatientSpecificRecommendationAgent:
                 )
 
         # ---------------------------------
+       
         # 3. GLUCOSE-BASED RECOMMENDATIONS
-        # ---------------------------------
 
         if glucose is not None and glucose_unit in [
             "mg/dl", "mg/dl."
@@ -540,77 +540,62 @@ class PatientSpecificRecommendationAgent:
             if glucose_context == "fasting":
 
                 if 100 <= glucose <= 125:
-
                     add(
                         "HIGH",
                         "Glucose assessment",
                         "Discuss HbA1c testing or repeat fasting "
-                        "plasma glucose assessment with the clinician. "
-                        "Provide an appropriate preventive lifestyle plan.",
-                        f"Fasting glucose is {glucose:.1f} mg/dL, "
-                        "within the ADA impaired fasting glucose range."
+                        "plasma glucose assessment with the clinician.",
+                        f"Fasting glucose is {glucose:.1f} mg/dL."
                     )
 
                 elif glucose >= 126:
-
                     add(
                         "HIGH",
                         "Glucose assessment",
-                        "Arrange prompt clinical assessment and "
-                        "appropriate diagnostic testing. Do not "
-                        "establish a diagnosis from this single result.",
-                        f"Recorded fasting glucose is "
-                        f"{glucose:.1f} mg/dL."
+                        "Arrange clinical assessment and appropriate "
+                        "diagnostic testing. Do not establish a diagnosis "
+                        "from this single result.",
+                        f"Recorded fasting glucose is {glucose:.1f} mg/dL."
                     )
 
             elif glucose_context == "random":
 
                 if glucose >= 200:
-
                     add(
                         "HIGH",
                         "Glucose assessment",
                         "Arrange prompt clinical assessment, especially "
-                        "if symptoms such as excessive thirst, frequent "
-                        "urination, or unexplained weight loss are present.",
+                        "if symptoms are present.",
                         f"Recorded random glucose is {glucose:.1f} mg/dL."
                     )
-            elif glucose_context == "post-meal":
-
-                   add(
-                    "MODERATE",
-                    "Post-meal glucose assessment",
-                    "Review the timing of the glucose measurement "
-                    "and consider appropriate HbA1c or other "
-                    "validated clinical testing.",
-                    f"Recorded post-meal glucose is "
-                    f"{glucose:.1f} mg/dL. "
-                    "Interpretation depends on the timing and "
-                    "clinical testing protocol."
-                   )       
 
                 else:
-
                     add(
                         "MODERATE",
                         "Glucose assessment",
                         "Consider HbA1c or fasting plasma glucose "
-                        "screening according to the patient's overall "
-                        "clinical risk profile.",
-                        "The recorded glucose was not a fasting measurement."
+                        "screening according to clinical assessment.",
+                        "The recorded glucose was a random measurement."
                     )
 
-            else:
+            elif glucose_context == "post-meal":
+                add(
+                    "MODERATE",
+                    "Post-meal glucose assessment",
+                    "Review the measurement timing and consider "
+                    "appropriate validated clinical testing.",
+                    f"Recorded post-meal glucose is {glucose:.1f} mg/dL."
+                )
 
+            else:
                 add(
                     "MODERATE",
                     "Glucose assessment",
-                    "Arrange an HbA1c test or a properly documented "
-                    "fasting plasma glucose assessment to obtain "
-                    "information suitable for diabetes screening.",
-                    "The glucose measurement is available, but its "
-                    "fasting or random context is not recorded."
+                    "Arrange appropriate testing with documented "
+                    "glucose measurement context.",
+                    "The glucose measurement context is unknown."
                 )
+
 
         # ---------------------------------
         # 4. FAMILY HISTORY
