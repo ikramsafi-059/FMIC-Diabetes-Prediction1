@@ -986,15 +986,6 @@ with st.form("patient_form"):
     submitted = st.form_submit_button(
         "Run prediction and agent review", type="primary", use_container_width=True
     )
-
-if submitted:
-    try:
-        glucose_mg_dl = convert_glucose(glucose_value, glucose_unit)
-        cholesterol_mg_dl = convert_cholesterol(
-    cholesterol_value,
-    cholesterol_unit,
-    cholesterol_type
-)
 def convert_cholesterol(value, unit, cholesterol_type):
 
     value = float(value)
@@ -1017,6 +1008,28 @@ def convert_cholesterol(value, unit, cholesterol_type):
     raise ValueError(
         f"Unsupported cholesterol unit: {unit}"
     )
+
+if submitted:
+
+    try:
+        glucose_mg_dl = convert_glucose(
+            glucose_value,
+            glucose_unit
+        )
+
+        cholesterol_mg_dl = convert_cholesterol(
+            cholesterol_value,
+            cholesterol_unit,
+            cholesterol_type
+        )
+
+        # Keep the rest of your existing patient_data
+        # and prediction code here.
+
+    except Exception as exc:
+        st.error(f"Prediction error: {exc}")
+
+
 
         patient_data = {
             "age": int(age),
