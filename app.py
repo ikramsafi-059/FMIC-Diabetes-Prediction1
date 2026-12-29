@@ -129,13 +129,13 @@ def validate_measurements(patient_data):
     }
 
 
+
 def predict_gradient_boosting_score(
     patient_data,
     model,
     feature_columns
 ):
-
-    # Check that every required model feature is available
+    # Check required model features
     missing = [
         column for column in feature_columns
         if column not in patient_data
@@ -146,10 +146,31 @@ def predict_gradient_boosting_score(
             f"Missing model input features: {missing}"
         )
 
-    # Prepare the original, unprocessed input features
+    # Prepare input data
     patient_df = pd.DataFrame(
         [
-            class DiabetesPredictionAgent:
+            {
+                column: patient_data[column]
+                for column in feature_columns
+            }
+        ],
+        columns=feature_columns
+    )
+
+    # Generate prediction
+    prediction = np.asarray(
+        model.predict(patient_df)
+    ).reshape(-1)
+
+    if prediction.size != 1 or not np.isfinite(prediction[0]):
+        raise ValueError(
+            "Gradient Boosting returned an invalid prediction."
+        )
+
+    return float(prediction[0])
+
+
+class DiabetesPredictionAgent:
 
     def __init__(self, model, feature_columns):
         self.model = model
@@ -173,6 +194,7 @@ def predict_gradient_boosting_score(
                 "validated probability or diagnosis."
             )
         }
+
 
 
 class DataQualityAgent:
