@@ -6,7 +6,7 @@ import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
-import tensorflow as tf
+
 import sklearn
 
 st.write("Installed scikit-learn version:", sklearn.__version__)
