@@ -12,8 +12,8 @@ import sklearn
 st.write("Installed scikit-learn version:", sklearn.__version__)
 
 APP_DIR = Path(__file__).resolve().parent
-MODEL_PATH = APP_DIR / "diabetes_score_dnn.keras"
-PREPROCESSOR_PATH = APP_DIR / "diabetes_dnn_preprocessor.pkl"
+
+MODEL_PATH = APP_DIR / "gradient_boosting_model.pkl"
 FEATURES_PATH = APP_DIR / "feature_columns.json"
 
 st.set_page_config(
@@ -32,29 +32,35 @@ st.warning(
     "Do not use this public demonstration for real patient care."
 )
 
-@st.cache_resource(show_spinner="Loading the trained model and preprocessing pipeline...")
+@st.cache_resource(show_spinner="Loading Gradient Boosting model...")
 def load_artifacts():
-    missing = [
-        str(path.name)
-        for path in (MODEL_PATH, PREPROCESSOR_PATH, FEATURES_PATH)
-        if not path.exists()
-    ]
-    if missing:
+
+    if not MODEL_PATH.exists():
         raise FileNotFoundError(
-            "Required trained artifacts are missing: "
-            + ", ".join(missing)
-            + ". Run the final model-export cell in Google Colab, then upload "
-              "these files to the Hugging Face Space."
+            f"Model file not found: {MODEL_PATH.name}"
         )
 
-    model = tf.keras.models.load_model(MODEL_PATH, compile=False)
-    preprocessor = joblib.load(PREPROCESSOR_PATH)
-    feature_columns = json.loads(FEATURES_PATH.read_text(encoding="utf-8"))
+    if not FEATURES_PATH.exists():
+        raise FileNotFoundError(
+            f"Feature file not found: {FEATURES_PATH.name}"
+        )
+
+    # Load the complete trained Scikit-learn pipeline
+    model = joblib.load(MODEL_PATH)
+
+    # Load the original model input columns
+    with open(FEATURES_PATH, "r", encoding="utf-8") as f:
+        feature_columns = json.load(f)
 
     if not isinstance(feature_columns, list) or not feature_columns:
-        raise ValueError("feature_columns.json must contain a non-empty JSON list.")
+        raise ValueError(
+            "feature_columns.json must contain a non-empty list."
+        )
 
-    return model, preprocessor, feature_columns
+    if not hasattr(model, "predict"):
+        raise TypeError("The saved model does not support prediction.")
+
+    return model, feature_columns
 
 
 def convert_glucose(value, unit):
@@ -123,26 +129,50 @@ def validate_measurements(patient_data):
     }
 
 
-def predict_dnn_score(patient_data, model, preprocessor, feature_columns):
-    missing = [name for name in feature_columns if name not in patient_data]
+def predict_gradient_boosting_score(
+    patient_data,
+    model,
+    feature_columns
+):
+
+    # Check that every required model feature is available
+    missing = [
+        column for column in feature_columns
+        if column not in patient_data
+    ]
+
     if missing:
-        raise ValueError(f"Missing model input features: {missing}")
+        raise ValueError(
+            f"Missing model input features: {missing}"
+        )
 
-    frame = pd.DataFrame(
-        [{name: patient_data[name] for name in feature_columns}],
-        columns=feature_columns,
-    )
+    # Prepare the original, unprocessed input features
+    patient_df = pd.DataFrame(
+        [
+            class DiabetesPredictionAgent:
 
-    processed = preprocessor.transform(frame)
-    if hasattr(processed, "toarray"):
-        processed = processed.toarray()
-    processed = np.asarray(processed, dtype=np.float32)
+    def __init__(self, model, feature_columns):
+        self.model = model
+        self.feature_columns = feature_columns
 
-    prediction = model.predict(processed, verbose=0).reshape(-1)
-    if prediction.size != 1 or not np.isfinite(prediction[0]):
-        raise ValueError("The model returned an invalid prediction.")
+    def predict(self, patient):
 
-    return float(prediction[0])
+        score = predict_gradient_boosting_score(
+            patient,
+            self.model,
+            self.feature_columns
+        )
+
+        return {
+            "score": score,
+            "prediction_type": "regression_score",
+            "model": "Gradient Boosting Regressor",
+            "interpretation": (
+                "This is an estimate of the existing dataset's "
+                "diabetes_probability score. It is not a clinically "
+                "validated probability or diagnosis."
+            )
+        }
 
 
 class DataQualityAgent:
@@ -711,32 +741,57 @@ clinician_agent = ClinicianReviewAgent()
 
 
 class AgentOrchestrator:
-    def __init__(self, model, preprocessor, feature_columns):
+
+    def __init__(self, model, feature_columns):
+
         self.data_quality_agent = DataQualityAgent()
+
         self.prediction_agent = DiabetesPredictionAgent(
-            model, preprocessor, feature_columns
+            model,
+            feature_columns
         )
+
         self.risk_factor_agent = RiskFactorAgent()
         self.explanation_agent = PatientExplanationAgent()
+
         self.recommendation_agent = PatientSpecificRecommendationAgent()
         self.clinician_agent = ClinicianReviewAgent()
 
     def run(self, patient_data):
-        validation = self.data_quality_agent.check_patient(patient_data)
+
+        validation = self.data_quality_agent.check_patient(
+            patient_data
+        )
+
         if not validation["ready_for_prediction"]:
             return {
                 "status": "DATA_QUALITY_FAILED",
-                "quality_report": validation,
+                "quality_report": validation
             }
 
         prediction = self.prediction_agent.predict(patient_data)
-        risk_result = self.risk_factor_agent.identify(patient_data)
-        explanation = self.explanation_agent.explain(prediction, risk_result)
-        recommendation = self.recommendation_agent.generate(
-            patient_data, prediction, risk_result
+
+        risk_result = self.risk_factor_agent.identify(
+            patient_data
         )
+
+        explanation = self.explanation_agent.explain(
+            prediction,
+            risk_result
+        )
+
+        recommendation = self.recommendation_agent.generate(
+            patient_data,
+            prediction,
+            risk_result
+        )
+
         clinician_report = self.clinician_agent.create_report(
-            validation, prediction, risk_result, explanation, recommendation
+            validation,
+            prediction,
+            risk_result,
+            explanation,
+            recommendation
         )
 
         return {
@@ -746,7 +801,7 @@ class AgentOrchestrator:
             "risk_factors": risk_result,
             "explanation": explanation,
             "recommendation": recommendation,
-            "clinician_report": clinician_report,
+            "clinician_report": clinician_report
         }
 
 
@@ -824,25 +879,32 @@ def render_result(result):
 with st.sidebar:
     st.header("About this prototype")
     st.write(
-        "This application reproduces the notebook's DNN regression workflow "
-        "and coordinates data-quality, prediction, risk-factor, explanation, "
-        "recommendation, and clinician-review components."
+       "This application uses a trained Gradient Boosting regression pipeline "
+"and coordinates data-quality, prediction, risk-factor identification, "
+"explanation, patient-specific recommendation, and clinician-review agents."
     )
     st.caption("No autonomous diagnosis, treatment, or clinical action is performed.")
 
 try:
-    model, preprocessor, feature_columns = load_artifacts()
+
+    model, feature_columns = load_artifacts()
+
 except Exception as exc:
-    st.error("The trained model files are not ready.")
-    st.code(str(exc))
+
+    st.error("The trained Gradient Boosting model is not ready.")
+    st.exception(exc)
+
     st.info(
-        "In Google Colab, run the final export cell supplied with this project. "
-        "Upload the generated model, preprocessor, and feature_columns.json "
-        "to the root of this Hugging Face Space."
+        "Upload gradient_boosting_model.pkl and "
+        "feature_columns.json to the root of your Hugging Face Space."
     )
+
     st.stop()
 
-orchestrator = AgentOrchestrator(model, preprocessor, feature_columns)
+orchestrator = AgentOrchestrator(
+    model,
+    feature_columns
+)
 
 st.header("New patient record")
 st.write(
@@ -907,8 +969,32 @@ if submitted:
     try:
         glucose_mg_dl = convert_glucose(glucose_value, glucose_unit)
         cholesterol_mg_dl = convert_cholesterol(
-            cholesterol_value, cholesterol_unit
+    cholesterol_value,
+    cholesterol_unit,
+    cholesterol_type
+)
+def convert_cholesterol(value, unit, cholesterol_type):
+
+    value = float(value)
+
+    if value <= 0:
+        raise ValueError(
+            "Cholesterol measurement must be greater than zero."
         )
+
+    if unit == "mg/dL":
+        return value
+
+    if unit == "mmol/L":
+
+        if cholesterol_type == "Triglycerides":
+            return value * 88.57
+
+        return value * 38.67
+
+    raise ValueError(
+        f"Unsupported cholesterol unit: {unit}"
+    )
 
         patient_data = {
             "age": int(age),
