@@ -957,54 +957,75 @@ glucose_context = st.selectbox(
     "Glucose context",
     ["Fasting", "Random", "Post-meal", "Unknown"]
 )
+
 with st.form("patient_form"):
     left, right = st.columns(2)
 
     with left:
-        age = st.number_input("Age (years)", min_value=18, max_value=100, value=30)
+        age = st.number_input(
+            "Age (years)", min_value=18, max_value=100, value=30
+        )
         gender = st.selectbox("Gender", ["Male", "Female"])
-        bmi = st.number_input("BMI", min_value=10.0, max_value=80.0, value=25.0, step=0.1)
+        bmi = st.number_input(
+            "BMI", min_value=10.0, max_value=80.0, value=25.0, step=0.1
+        )
         systolic = st.number_input(
-            "Systolic blood pressure (mmHg)", min_value=50, max_value=260, value=120
+            "Systolic blood pressure (mmHg)",
+            min_value=50, max_value=260, value=120
         )
         diastolic = st.number_input(
-            "Diastolic blood pressure (mmHg)", min_value=30, max_value=180, value=80
+            "Diastolic blood pressure (mmHg)",
+            min_value=30, max_value=180, value=80
         )
 
     with right:
         glucose_value = st.number_input(
-            "Glucose measurement", min_value=0.1, max_value=2000.0, value=100.0, step=0.1
+            "Glucose measurement",
+            min_value=0.1, max_value=2000.0, value=100.0, step=0.1
         )
-        
-       fasting_hours = None
-hours_after_meal = None
 
-if glucose_context == "Fasting":
-    fasting_hours = st.number_input(
-        "Fasting Duration (hours)",
-        min_value=0.0,
-        max_value=24.0,
-        value=8.0,
-        step=1.0
-    )
+        glucose_unit = st.selectbox(
+            "Glucose unit", ["mg/dL", "mmol/L"]
+        )
 
-elif glucose_context == "Post-meal":
-    hours_after_meal = st.number_input(
-        "Hours After Meal",
-        min_value=0.0,
-        max_value=24.0,
-        value=2.0,
-        step=0.5
-    )
+        fasting_hours = None
+        hours_after_meal = None
+
+        if glucose_context == "Fasting":
+            fasting_hours = st.number_input(
+                "Fasting duration (hours)",
+                min_value=0.0,
+                max_value=24.0,
+                value=8.0,
+                step=1.0
+            )
+
+        elif glucose_context == "Post-meal":
+            hours_after_meal = st.number_input(
+                "Hours after meal",
+                min_value=0.0,
+                max_value=24.0,
+                value=2.0,
+                step=0.5
+            )
+
         cholesterol_value = st.number_input(
-            "Cholesterol / lipid measurement", min_value=0.1, max_value=3000.0,
-            value=180.0, step=0.1
+            "Cholesterol / lipid measurement",
+            min_value=0.1,
+            max_value=3000.0,
+            value=180.0,
+            step=0.1
         )
-        cholesterol_unit = st.selectbox("Cholesterol unit", ["mg/dL", "mmol/L"])
+
+        cholesterol_unit = st.selectbox(
+            "Cholesterol unit", ["mg/dL", "mmol/L"]
+        )
+
         cholesterol_type = st.selectbox(
             "Cholesterol type",
-            ["Total cholesterol", "LDL", "HDL", "Triglycerides", "Unknown"],
+            ["Total cholesterol", "LDL", "HDL", "Triglycerides", "Unknown"]
         )
+
 
     st.divider()
     physical_activity = st.selectbox(
