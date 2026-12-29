@@ -189,7 +189,7 @@ class DiabetesPredictionAgent:
             "prediction_type": "regression_score",
             "model": "Gradient Boosting Regressor",
             "interpretation": (
-                "This is an estimate of the existing dataset's "
+                "This is an estimate of the dataset's existing "
                 "diabetes_probability score. It is not a clinically "
                 "validated probability or diagnosis."
             )
@@ -775,7 +775,6 @@ class AgentOrchestrator:
 
         self.risk_factor_agent = RiskFactorAgent()
         self.explanation_agent = PatientExplanationAgent()
-
         self.recommendation_agent = PatientSpecificRecommendationAgent()
         self.clinician_agent = ClinicianReviewAgent()
 
@@ -929,6 +928,7 @@ orchestrator = AgentOrchestrator(
 )
 
 st.header("New patient record")
+
 st.write(
     "Enter demonstration or appropriately de-identified data. "
     "All fields are processed as model inputs only; clinician review remains mandatory."
