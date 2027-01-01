@@ -8,12 +8,18 @@ import pandas as pd
 import streamlit as st
 
 import sklearn
-
+import tensorflow as tf
 
 
 APP_DIR = Path(__file__).resolve().parent
 
-MODEL_PATH = APP_DIR / "gradient_boosting_model.pkl"
+# Final prediction model: TensorFlow DNN
+MODEL_PATH = APP_DIR / "diabetes_score_dnn.keras"
+
+# DNN preprocessing file
+PREPROCESSOR_PATH = APP_DIR / "diabetes_dnn_preprocessor.pkl"
+
+# Original model input features
 FEATURES_PATH = APP_DIR / "feature_columns.json"
 
 st.set_page_config(
@@ -33,21 +39,35 @@ st.warning(
     "Do not use this public demonstration for real patient care."
 )
 
-@st.cache_resource(show_spinner="Loading Gradient Boosting model...")
+@st.cache_resource(show_spinner="Loading TensorFlow DNN model...")
 def load_artifacts():
 
+    # Check whether the DNN model exists
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
-            f"Model file not found: {MODEL_PATH.name}"
+            f"DNN model file not found: {MODEL_PATH.name}"
         )
 
+    # Check whether the DNN preprocessor exists
+    if not PREPROCESSOR_PATH.exists():
+        raise FileNotFoundError(
+            f"DNN preprocessor not found: {PREPROCESSOR_PATH.name}"
+        )
+
+    # Check whether the feature file exists
     if not FEATURES_PATH.exists():
         raise FileNotFoundError(
             f"Feature file not found: {FEATURES_PATH.name}"
         )
 
-    # Load the complete trained Scikit-learn pipeline
-    model = joblib.load(MODEL_PATH)
+    # Load trained TensorFlow DNN model
+    model = tf.keras.models.load_model(
+        MODEL_PATH,
+        compile=False
+    )
+
+    # Load the DNN preprocessing pipeline
+    preprocessor = joblib.load(PREPROCESSOR_PATH)
 
     # Load the original model input columns
     with open(FEATURES_PATH, "r", encoding="utf-8") as f:
@@ -58,10 +78,17 @@ def load_artifacts():
             "feature_columns.json must contain a non-empty list."
         )
 
-    if not hasattr(model, "predict"):
-        raise TypeError("The saved model does not support prediction.")
+    if not hasattr(preprocessor, "transform"):
+        raise TypeError(
+            "The DNN preprocessor does not support transform."
+        )
 
-    return model, feature_columns
+    if not hasattr(model, "predict"):
+        raise TypeError(
+            "The DNN model does not support prediction."
+        )
+
+    return model, preprocessor, feature_columns
 
 
 def convert_glucose(value, unit):
@@ -103,50 +130,47 @@ def convert_cholesterol(value, unit, cholesterol_type):
     )
 
 
+
 def validate_measurements(patient_data):
     errors = []
     warnings = []
 
+    # 1. Validate glucose and cholesterol
     for field in ("glucose", "cholesterol"):
         value = patient_data.get(field)
+
         try:
             numeric_value = float(value)
+
             if not np.isfinite(numeric_value) or numeric_value <= 0:
-                errors.append(f"{field.capitalize()} must be a finite value greater than zero.")
+                errors.append(
+                    f"{field.capitalize()} must be a finite value greater than zero."
+                )
+
             elif numeric_value > 1000:
                 warnings.append(
-                    f"{field.capitalize()} value is unusually high. Verify the value and units."
+                    f"{field.capitalize()} value is unusually high. "
+                    "Verify the value and units."
                 )
-        except (TypeError, ValueError):
-            errors.append(f"{field.capitalize()} must be numeric.")
 
+        except (TypeError, ValueError):
+            errors.append(
+                f"{field.capitalize()} must be numeric."
+            )
+
+    # 2. Validate glucose measurement context
     if patient_data.get("glucose_context") in (None, "Unknown"):
         warnings.append(
             "Confirm whether glucose was measured fasting, randomly, or after a meal."
         )
 
+    # 3. Validate cholesterol type
     if patient_data.get("cholesterol_type") in (None, "Unknown"):
         warnings.append(
             "Confirm whether the lipid measurement is total cholesterol, LDL, HDL, or triglycerides."
         )
 
-    if patient_data.get("systolic", 0) < patient_data.get("diastolic", 0):
-        warnings.append(
-            "Recorded diastolic pressure exceeds systolic pressure. Verify the original measurements."
-        )
-
-    return {
-        "status": "ERROR" if errors else (
-            "APPROVED_WITH_WARNINGS" if warnings else "PASSED"
-        ),
-        "errors": errors,
-        "warnings": warnings,
-        "valid": len(errors) == 0,
-        "ready_for_prediction": len(errors) == 0,
-        "requires_clinician_review": True,
-    }
-
-    # Validate blood pressure values
+    # 4. Validate blood pressure values
     for field in ("systolic", "diastolic"):
         try:
             value = float(patient_data[field])
@@ -161,21 +185,70 @@ def validate_measurements(patient_data):
                 f"{field.capitalize()} must be numeric."
             )
 
-    # Validate fasting duration
-    if patient_data.get("glucose_context") == "Fasting":
-        fasting_hours = patient_data.get("fasting_hours")
+    # 5. Check systolic and diastolic relationship
+    try:
+        systolic = float(patient_data["systolic"])
+        diastolic = float(patient_data["diastolic"])
 
-        if fasting_hours is None or fasting_hours < 8:
+        if (
+            np.isfinite(systolic)
+            and np.isfinite(diastolic)
+            and systolic > 0
+            and diastolic > 0
+            and systolic < diastolic
+        ):
             warnings.append(
-                "Verify whether the fasting duration meets the "
-                "required clinical testing protocol."
+                "Recorded diastolic pressure exceeds systolic pressure. "
+                "Verify the original measurements."
             )
 
-def predict_gradient_boosting_score(
+    except (KeyError, TypeError, ValueError):
+        pass
+
+    # 6. Validate fasting duration
+    if patient_data.get("glucose_context") == "Fasting":
+
+        fasting_hours = patient_data.get("fasting_hours")
+
+        try:
+            fasting_hours = float(fasting_hours)
+
+            if (
+                not np.isfinite(fasting_hours)
+                or fasting_hours < 8
+                or fasting_hours > 24
+            ):
+                warnings.append(
+                    "Verify whether the fasting duration meets "
+                    "the required clinical testing protocol."
+                )
+
+        except (TypeError, ValueError):
+            warnings.append(
+                "Fasting duration is missing or invalid. "
+                "Verify the measurement context."
+            )
+
+    # 7. Return validation results after all checks
+    return {
+        "status": "ERROR" if errors else (
+            "APPROVED_WITH_WARNINGS" if warnings else "PASSED"
+        ),
+        "errors": errors,
+        "warnings": warnings,
+        "valid": len(errors) == 0,
+        "ready_for_prediction": len(errors) == 0,
+        "requires_clinician_review": True,
+    }
+
+
+def predict_dnn_score(
     patient_data,
     model,
+    preprocessor,
     feature_columns
 ):
+
     # Check required model features
     missing = [
         column for column in feature_columns
@@ -184,10 +257,10 @@ def predict_gradient_boosting_score(
 
     if missing:
         raise ValueError(
-            f"Missing model input features: {missing}"
+            f"Missing required DNN input features: {missing}"
         )
 
-    # Prepare input data
+    # Prepare patient data in the original feature order
     patient_df = pd.DataFrame(
         [
             {
@@ -198,37 +271,62 @@ def predict_gradient_boosting_score(
         columns=feature_columns
     )
 
-    # Generate prediction
+    # Apply the same preprocessing used during DNN training
+    processed = preprocessor.transform(patient_df)
+
+    # Convert sparse matrix to dense matrix if necessary
+    if hasattr(processed, "toarray"):
+        processed = processed.toarray()
+
+    # Convert input to float32 for TensorFlow
+    processed = np.asarray(
+        processed,
+        dtype=np.float32
+    )
+
+    # Check for invalid processed values
+    if not np.all(np.isfinite(processed)):
+        raise ValueError(
+            "DNN input contains invalid numerical values."
+        )
+
+    # Generate prediction using TensorFlow DNN
     prediction = np.asarray(
-        model.predict(patient_df)
+        model.predict(processed, verbose=0)
     ).reshape(-1)
 
     if prediction.size != 1 or not np.isfinite(prediction[0]):
         raise ValueError(
-            "Gradient Boosting returned an invalid prediction."
+            "DNN returned an invalid prediction."
         )
 
     return float(prediction[0])
 
-
 class DiabetesPredictionAgent:
 
-    def __init__(self, model, feature_columns):
+    def __init__(
+        self,
+        model,
+        preprocessor,
+        feature_columns
+    ):
         self.model = model
+        self.preprocessor = preprocessor
         self.feature_columns = feature_columns
 
     def predict(self, patient):
 
-        score = predict_gradient_boosting_score(
+        score = predict_dnn_score(
             patient,
             self.model,
+            self.preprocessor,
             self.feature_columns
         )
 
         return {
             "score": score,
             "prediction_type": "regression_score",
-            "model": "Gradient Boosting Regressor",
+            "model": "TensorFlow DNN",
             "interpretation": (
                 "This is an estimate of the dataset's existing "
                 "diabetes_probability score. It is not a clinically "
@@ -784,12 +882,18 @@ clinician_agent = ClinicianReviewAgent()
 
 class AgentOrchestrator:
 
-    def __init__(self, model, feature_columns):
+    def __init__(
+        self,
+        model,
+        preprocessor,
+        feature_columns
+    ):
 
         self.data_quality_agent = DataQualityAgent()
 
         self.prediction_agent = DiabetesPredictionAgent(
             model,
+            preprocessor,
             feature_columns
         )
 
@@ -920,7 +1024,7 @@ def render_result(result):
 with st.sidebar:
     st.header("About this prototype")
     st.write(
-       "This application uses a trained Gradient Boosting regression pipeline "
+       "This application uses a trained TensorFlow DNN regression model "
 "and coordinates data-quality, prediction, risk-factor identification, "
 "explanation, patient-specific recommendation, and clinician-review agents."
     )
@@ -928,25 +1032,31 @@ with st.sidebar:
 
 try:
 
-    model, feature_columns = load_artifacts()
+    model, preprocessor, feature_columns = load_artifacts()
+
+    st.success("TensorFlow DNN model loaded successfully.")
 
 except Exception as exc:
 
-    st.error("The trained Gradient Boosting model is not ready.")
+    st.error("The trained DNN model is not ready.")
     st.exception(exc)
 
     st.info(
-        "Upload gradient_boosting_model.pkl and "
-        "feature_columns.json to the root of your Hugging Face Space."
+        "Make sure these three files are uploaded to the root "
+        "of your Hugging Face Space: "
+        "diabetes_score_dnn.keras, "
+        "diabetes_dnn_preprocessor.pkl, "
+        "feature_columns.json."
     )
 
     st.stop()
 
+
 orchestrator = AgentOrchestrator(
     model,
+    preprocessor,
     feature_columns
 )
-
 st.header("New patient record")
 
 st.write(
